@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Multi-Stock Tracker with AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --accent: #00e676;
+  --accent-dim: rgba(0, 230, 118, 0.15);
+  --accent-glow: rgba(0, 230, 118, 0.4);
+  --bg: #050a0e;
+  --bg-card: rgba(10, 20, 30, 0.7);
+  --text: #e8ecf0;
+  --text-dim: #8a9bae;
+  --border: rgba(255,255,255,0.08);
+  --glass-bg: rgba(8, 16, 24, 0.75);
+  --glass-border: rgba(255,255,255,0.06);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  font-weight: 400;
+}
+
+/* Loading bar */
+#progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), #00bfa5);
+  z-index: 10001;
+  transition: width 0.15s ease-out;
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* Navigation */
+nav {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 50px;
+  padding: 10px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 90%;
+  max-width: 900px;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.4);
+}
+
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.nav-logo-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), #00bfa5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.nav-links {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  align-items: center;
+}
+
+.nav-links a {
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 20px;
+  transition: all 0.3s ease;
+}
+
+.nav-links a.active, .nav-links a:hover {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.hamburger {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.hamburger span {
+  width: 22px;
+  height: 2px;
+  background: var(--text);
+  border-radius: 2px;
+  transition: all 0.3s ease;
+}
+
+.hamburger.open span:nth-child(1) { transform: rotate(45deg) translate(5px, 5px); }
+.hamburger.open span:nth-child(2) { opacity: 0; }
+.hamburger.open span:nth-child(3) { transform: rotate(-45deg) translate(5px, -5px); }
+
+/* Sections */
+section {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 80px 24px 40px;
+}
+
+/* Parallax background */
+.parallax-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #050a0e 0%, #0a1520 30%, #081018 60%, #050a0e 100%);
+  background-size: 100% 200%;
+}
+
+/* Fade-in animations */
+.fade-in {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+.fade-in.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* SECTION 1 — HOME */
+#home {
+  text-align: center;
+  gap: 20px;
+}
+
+.hero-logo {
+  width: 160px;
+  height: 160px;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #0a1a2a, #0d2238);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 72px;
+  margin-top: 30px;
+  box-shadow: 0 8px 40px rgba(0, 230, 118, 0.1);
+}
+
+.hero-title {
+  font-size: clamp(36px, 7vw, 80px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -1px;
+}
+
+.hero-title .accent {
+  background: linear-gradient(135deg, var(--accent), #00bfa5);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-tagline {
+  font-size: clamp(16px, 2.2vw, 20px);
+  color: var(--text-dim);
+  font-weight: 400;
+  max-width: 600px;
+  line-height: 1.6;
+}
+
+.btn-group {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 30px;
+  border-radius: 50px;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  border: 1px solid var(--accent);
+  color: var(--bg);
+  background: var(--accent);
+}
+
+.btn:hover {
+  transform: scale(1.05);
+  filter: brightness(1.15);
+  box-shadow: 0 4px 20px var(--accent-glow);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--accent);
+}
+
+.btn-outline:hover {
+  background: var(--accent-dim);
+}
+
+.scroll-arrow {
+  margin-top: 20px;
+  animation: bounce 2s infinite;
+  color: var(--text-dim);
+  font-size: 28px;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(10px); }
+}
+
+/* Steps */
+.steps-row {
+  display: flex;
+  gap: 16px;
+  margin-top: 60px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.step-box {
+  width: 150px;
+  height: 150px;
+  border-radius: 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 16px;
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+  transition: all 0.5s ease-out;
+  color: var(--text-dim);
+}
+
+.step-box.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.step-box.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 20px var(--accent-dim);
+}
+
+/* SECTION 2 — FEATURES */
+#features {
+  background: #000;
+}
+
+.features-heading {
+  font-size: clamp(28px, 5vw, 52px);
+  font-weight: 600;
+  margin-bottom: 50px;
+  text-align: center;
+}
+
+.features-showcase {
+  position: relative;
+  width: 100%;
+  max-width: 1000px;
+  height: 480px;
+  perspective: 1200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feature-card {
+  position: absolute;
+  width: 320px;
+  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  padding: 36px 28px;
+  backdrop-filter: blur(12px);
+  text-align: center;
+  transition: all 0.6s ease;
+}
+
+.feature-card .feature-icon {
+  font-size: 42px;
+  margin-bottom: 16px;
+}
+
+.feature-card h3 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.feature-card p {
+  font-size: 14px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+.carousel-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  z-index: 10;
+}
+
+.carousel-nav:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+
+.carousel-nav.left { left: 0; }
+.carousel-nav.right { right: 0; }
+
+.carousel-dots {
+  display: flex;
+  gap: 8px;
+  margin-top: 30px;
+}
+
+.carousel-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.carousel-dots span.active {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* SECTION 3 — MISSION */
+#mission {
+  text-align: center;
+  padding: 80px 24px;
+}
+
+.mission-text {
+  font-size: clamp(26px, 4.5vw, 50px);
+  font-weight: 600;
+  line-height: 1.4;
+  max-width: 900px;
+}
+
+.mission-text .word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(15px);
+  transition: opacity 0.4s ease, transform 0.4s ease, color 0.3s ease;
+  margin-right: 0.25em;
+}
+
+.mission-text .word.drawn {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.mission-text .word.highlight {
+  color: var(--accent);
+}
+
+.mission-text .word.gradient-word {
+  background: linear-gradient(135deg, var(--accent), #00bfa5);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* SECTION 4 — CREATOR */
+#creator {
+  text-align: center;
+}
+
+.creator-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 60px 40px;
+  max-width: 600px;
+  width: 100%;
+  backdrop-filter: blur(12px);
+}
+
+.creator-label {
+  font-size: 13px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 30px;
+}
+
+.creator-avatar {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0a1a2a, #0d2238);
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 30px var(--accent-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 80px;
+  margin: 0 auto 28px;
+}
+
+.creator-name {
+  font-size: 32px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.creator-bio {
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--text-dim);
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* SECTION 5 — CTA */
+#download {
+  text-align: center;
+  gap: 20px;
+}
+
+.cta-heading {
+  font-size: clamp(30px, 5.5vw, 58px);
+  font-weight: 600;
+}
+
+.cta-heading .gradient {
+  background: linear-gradient(135deg, var(--accent), #00bfa5, #26c6da);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.cta-subtitle {
+  font-size: clamp(15px, 2vw, 18px);
+  color: var(--text-dim);
+  max-width: 550px;
+  line-height: 1.6;
+}
+
+/* Footer */
+footer {
+  background: #020508;
+  border-top: 1px solid var(--border);
+  padding: 40px 24px 28px;
+}
+
+.footer-content {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.footer-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.footer-logo-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--accent), #00bfa5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.footer-copy {
+  text-align: center;
+  width: 100%;
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  nav {
+    padding: 10px 18px;
+    width: 94%;
+  }
+
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 60px;
+    left: 0;
+    right: 0;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    flex-direction: column;
+    padding: 16px;
+    gap: 4px;
+  }
+
+  .nav-links.open {
+    display: flex;
+  }
+
+  .nav-links a {
+    padding: 12px 18px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .hamburger {
+    display: flex;
+  }
+
+  .hero-logo {
+    width: 110px;
+    height: 110px;
+    font-size: 50px;
+    border-radius: 22px;
+  }
+
+  .steps-row {
+    gap: 10px;
+  }
+
+  .step-box {
+    width: 120px;
+    height: 120px;
+    font-size: 14px;
+  }
+
+  .features-showcase {
+    height: 400px;
+  }
+
+  .feature-card {
+    width: 260px;
+    padding: 28px 20px;
+  }
+
+  .creator-avatar {
+    width: 150px;
+    height: 150px;
+    font-size: 60px;
+  }
+
+  .creator-card {
+    padding: 40px 24px;
+  }
+
+  .btn {
+    padding: 12px 24px;
+    font-size: 14px;
+  }
+
+  .footer-content {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .steps-row {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .step-box {
+    width: 90%;
+    height: auto;
+    min-height: 80px;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="parallax-bg"></div>
+<div id="progress-bar"></div>
+
+<!-- Navigation -->
+<nav>
+  <a href="#home" class="nav-logo">
+    <div class="nav-logo-icon">📊</div>
+    StockForge AI
+  </a>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="#home" class="active" data-section="home">Home</a></li>
+    <li><a href="#features" data-section="features">Features</a></li>
+    <li><a href="#mission" data-section="mission">Mission</a></li>
+    <li><a href="#creator" data-section="creator">Creator</a></li>
+    <li><a href="#download" data-section="download">Launch</a></li>
+  </ul>
+  <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<!-- SECTION 1 — HOME -->
+<section id="home">
+  <div class="hero-logo fade-in">📊</div>
+  <h1 class="hero-title fade-in" style="transition-delay:0.1s">
+    Live Multi-Stock<br><span class="accent">Tracker with AI</span>
+  </h1>
+  <p class="hero-tagline fade-in" style="transition-delay:0.2s">
+    Monitor real-time stock prices across market sectors with AI-powered investment insights that help you make smarter decisions.
+  </p>
+  <div class="btn-group fade-in" style="transition-delay:0.3s">
+    <a href="https://forge-2d576.web.app/" target="_blank" class="btn">Launch App</a>
+    <a href="#features" class="btn btn-outline">Learn More</a>
+  </div>
+  <div class="scroll-arrow fade-in" style="transition-delay:0.4s">&#8595;</div>
+  <div class="steps-row">
+    <div class="step-box" data-step="0">Track Stocks</div>
+    <div class="step-box" data-step="1">Save Prices</div>
+    <div class="step-box" data-step="2">Analyze Trends</div>
+    <div class="step-box" data-step="3">Get AI Tips</div>
+  </div>
+</section>
+
+<!-- SECTION 2 — FEATURES -->
+<section id="features">
+  <h2 class="features-heading fade-in">SEE IT IN ACTION</h2>
+  <div class="features-showcase" id="featuresCarousel">
+    <button class="carousel-nav left" id="carouselLeft">&#8249;</button>
+    <div class="feature-card" data-index="0">
+      <div class="feature-icon">📈</div>
+      <h3>Real-Time Tracking</h3>
+      <p>Monitor six major stocks across Tech, Auto, and Finance sectors with prices refreshing every two seconds.</p>
+    </div>
+    <div class="feature-card" data-index="1">
+      <div class="feature-icon">🤖</div>
+      <h3>AI Suggestions</h3>
+      <p>Get intelligent investment recommendations powered by momentum analysis that identifies the strongest-performing stocks.</p>
+    </div>
+    <div class="feature-card" data-index="2">
+      <div class="feature-icon">📊</div>
+      <h3>Interactive Charts</h3>
+      <p>Visualize price trends with color-coded line charts showing up to 20 data points per stock in real time.</p>
+    </div>
+    <div class="feature-card" data-index="3">
+      <div class="feature-icon">💾</div>
+      <h3>Buy Price Tracking</h3>
+      <p>Save your purchase prices and instantly see percentage gains or losses with color-coded performance indicators.</p>
+    </div>
+    <div class="feature-card" data-index="4">
+      <div class="feature-icon">🏷️</div>
+      <h3>Market Filters</h3>
+      <p>Filter stocks by sector — All, Tech, Auto, or Finance — to focus on the markets that matter most to you.</p>
+    </div>
+    <div class="feature-card" data-index="5">
+      <div class="feature-icon">🎨</div>
+      <h3>Dark Dashboard</h3>
+      <p>A sleek dark-themed interface with color-coded indicators — green for gains, red for losses — for instant clarity.</p>
+    </div>
+    <button class="carousel-nav right" id="carouselRight">&#8250;</button>
+  </div>
+  <div class="carousel-dots" id="carouselDots"></div>
+</section>
+
+<!-- SECTION 3 — MISSION -->
+<section id="mission">
+  <div class="mission-text fade-in" id="missionText">
+  </div>
+</section>
+
+<!-- SECTION 4 — CREATOR -->
+<section id="creator">
+  <div class="creator-card fade-in">
+    <div class="creator-label">Meet the Creator</div>
+    <div class="creator-avatar">👨‍💻</div>
+    <h3 class="creator-name">Ivan Gao</h3>
+    <p class="creator-bio">A passionate developer and student with a keen interest in financial technology and artificial intelligence. Ivan built the Live Multi-Stock Tracker to make real-time market analysis accessible and intuitive, combining modern web technologies with AI-driven insights.</p>
+  </div>
+</section>
+
+<!-- SECTION 5 — CTA -->
+<section id="download">
+  <h2 class="cta-heading fade-in">READY TO TRACK <span class="gradient">SMARTER</span>?</h2>
+  <p class="cta-subtitle fade-in" style="transition-delay:0.1s">Start monitoring real-time stock prices and get AI-powered suggestions to guide your investment strategy today.</p>
+  <div class="btn-group fade-in" style="transition-delay:0.2s">
+    <a href="https://forge-2d576.web.app/" target="_blank" class="btn">Launch App</a>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="footer-content">
+    <div class="footer-logo">
+      <div class="footer-logo-icon">📊</div>
+      StockForge AI
+    </div>
+    <div class="footer-copy">&copy; 2026 Live Multi-Stock Tracker with AI. Created by Ivan Gao.</div>
+  </div>
+</footer>
+
+<script>
+// --- Progress Bar ---
+const progressBar = document.getElementById('progress-bar');
+window.addEventListener('scroll', () => {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+  progressBar.style.width = pct + '%';
+});
+
+// --- Parallax ---
+window.addEventListener('scroll', () => {
+  const bg = document.querySelector('.parallax-bg');
+  bg.style.backgroundPositionY = (window.scrollY * 0.15) + 'px';
+});
+
+// --- Hamburger Menu ---
+const hamburger = document.getElementById('hamburger');
+const navLinks = document.getElementById('navLinks');
+hamburger.addEventListener('click', () => {
+  hamburger.classList.toggle('open');
+  navLinks.classList.toggle('open');
+});
+
+navLinks.querySelectorAll('a').forEach(a => {
+  a.addEventListener('click', () => {
+    hamburger.classList.remove('open');
+    navLinks.classList.remove('open');
+  });
+});
+
+// --- Fade-in on scroll ---
+const fadeObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    } else {
+      entry.target.classList.remove('visible');
+    }
+  });
+}, { threshold: 0.15 });
+
+document.querySelectorAll('.fade-in').forEach(el => fadeObserver.observe(el));
+
+// --- Active nav link ---
+const sections = document.querySelectorAll('section');
+const navLinksAll = document.querySelectorAll('.nav-links a');
+
+const sectionObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const id = entry.target.id;
+      navLinksAll.forEach(a => {
+        a.classList.toggle('active', a.getAttribute('data-section') === id);
+      });
+    }
+  });
+}, { threshold: 0.4 });
+
+sections.forEach(s => sectionObserver.observe(s));
+
+// --- Steps animation ---
+const stepBoxes = document.querySelectorAll('.step-box');
+const stepsRow = document.querySelector('.steps-row');
+let stepsShown = false;
+
+const stepsObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting && !stepsShown) {
+      stepsShown = true;
+      stepBoxes.forEach((box, i) => {
+        setTimeout(() => {
+          box.classList.add('visible');
+          box.classList.add('active');
+          setTimeout(() => {
+            if (i < stepBoxes.length - 1) box.classList.remove('active');
+          }, 400);
+        }, i * 350);
+      });
+    } else if (!entry.isIntersecting && stepsShown) {
+      stepsShown = false;
+      const arr = Array.from(stepBoxes).reverse();
+      arr.forEach((box, i) => {
+        setTimeout(() => {
+          box.classList.remove('visible', 'active');
+        }, i * 200);
+      });
+    }
+  });
+}, { threshold: 0.3 });
+
+stepsObserver.observe(stepsRow);
+
+// --- Feature Carousel ---
+const cards = document.querySelectorAll('.feature-card');
+const totalCards = cards.length;
+let currentCard = 0;
+let autoPlay;
+
+const dotsContainer = document.getElementById('carouselDots');
+for (let i = 0; i < totalCards; i++) {
+  const dot = document.createElement('span');
+  if (i === 0) dot.classList.add('active');
+  dot.addEventListener('click', () => goToCard(i));
+  dotsContainer.appendChild(dot);
+}
+const dots = dotsContainer.querySelectorAll('span');
+
+function positionCards() {
+  cards.forEach((card, i) => {
+    let diff = i - currentCard;
+    if (diff > totalCards / 2) diff -= totalCards;
+    if (diff < -totalCards / 2) diff += totalCards;
+
+    const absD = Math.abs(diff);
+    const tx = diff * 260;
+    const sc = absD === 0 ? 1 : absD === 1 ? 0.85 : 0.7;
+    const ry = diff * -8;
+    const op = absD <= 1 ? 1 : absD === 2 ? 0.4 : 0;
+    const z = 10 - absD;
+
+    card.style.transform = `translateX(${tx}px) scale(${sc}) rotateY(${ry}deg)`;
+    card.style.opacity = op;
+    card.style.zIndex = z;
+    card.style.pointerEvents = absD === 0 ? 'auto' : 'none';
+  });
+  dots.forEach((d, i) => d.classList.toggle('active', i === currentCard));
+}
+
+function goToCard(idx) {
+  currentCard = ((idx % totalCards) + totalCards) % totalCards;
+  positionCards();
+}
+
+function nextCard() { goToCard(currentCard + 1); }
+function prevCard() { goToCard(currentCard - 1); }
+
+document.getElementById('carouselRight').addEventListener('click', nextCard);
+document.getElementById('carouselLeft').addEventListener('click', prevCard);
+
+function startAutoPlay() {
+  autoPlay = setInterval(nextCard, 3000);
+}
+
+const carouselEl = document.getElementById('featuresCarousel');
+carouselEl.addEventListener('mouseenter', () => clearInterval(autoPlay));
+carouselEl.addEventListener('mouseleave', startAutoPlay);
+
+positionCards();
+startAutoPlay();
+
+// --- Mission self-drawing text ---
+const missionContainer = document.getElementById('missionText');
+const missionSentence = "Financial markets move fast. Every second counts when tracking stock performance across sectors. StockForge AI puts real-time data and intelligent analysis at your fingertips, empowering smarter investment decisions.";
+const highlightWords = ['fast', 'StockForge', 'AI', 'real-time', 'intelligent', 'smarter'];
+const gradientWords = ['empowering'];
+const words = missionSentence.split(' ');
+
+words.forEach(w => {
+  const span = document.createElement('span');
+  span.classList.add('word');
+  const clean = w.replace(/[.,!?]/g, '');
+  if (highlightWords.includes(clean)) span.classList.add('highlight');
+  if (gradientWords.includes(clean)) span.classList.add('gradient-word');
+  span.textContent = w;
+  missionContainer.appendChild(span);
+});
+
+const wordEls = missionContainer.querySelectorAll('.word');
+let missionDrawn = false;
+
+const missionObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting && !missionDrawn) {
+      missionDrawn = true;
+      wordEls.forEach((el, i) => {
+        setTimeout(() => el.classList.add('drawn'), i * 60);
+      });
+    } else if (!entry.isIntersecting && missionDrawn) {
+      missionDrawn = false;
+      const reversed = Array.from(wordEls).reverse();
+      reversed.forEach((el, i) => {
+        setTimeout(() => el.classList.remove('drawn'), i * 30);
+      });
+    }
+  });
+}, { threshold: 0.3 });
+
+missionObserver.observe(missionContainer);
+</script>
+</body>
+</html>
